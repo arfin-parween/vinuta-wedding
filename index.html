@@ -257,6 +257,20 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
 
 </main>
 
+<style>
+.scrollhint{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));z-index:15;display:flex;flex-direction:column;align-items:center;gap:2px;
+  min-height:44px;padding:10px 22px 8px;border-radius:999px;border:1px solid var(--gold-l);background:var(--rose-d);color:#fbeee9;
+  font:500 17px "Cormorant Garamond",serif;letter-spacing:.02em;cursor:pointer;box-shadow:0 10px 26px rgba(125,31,44,.35);
+  opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:opacity .6s ease,transform .6s ease}
+.scrollhint.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
+.scrollhint.show svg{animation:bob 1.6s ease-in-out infinite}
+.scrollhint:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@keyframes bob{50%{transform:translateY(5px)}}
+</style>
+<button class="scrollhint" id="scrollHint" type="button">Scroll down for more
+  <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 2l9 9 9-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+
 <script>
 {
 const NAMES=["Arfin","Bhavana","Vipul","Debanjan","Kavibarati","Payal","Pradeep","Prasanna","Ritesh","Rosario","Rupa","Shayan","Shiva","Sujeendra"];
@@ -481,24 +495,43 @@ function startStages(){
 /* ---------------- open ---------------- */
 const cover=document.getElementById('cover');
 function openCard(){if(cover.classList.contains('open'))return;cover.classList.add('open');document.body.classList.add('opened');
-  setTimeout(()=>{document.body.classList.remove('locked');cover.style.display='none';startStages()},1700);petals(28)}
+  setTimeout(()=>{document.body.classList.remove('locked');cover.style.display='none';startStages()},1700);petals(28);
+  setTimeout(()=>{if(scrollY<60)sh.classList.add('show')},3200)}
+
+// "Scroll down" button: shown once the curtains have parted, gone for good after the first scroll
+const sh=document.getElementById('scrollHint');
+function hideHint(){if(scrollY>60){sh.classList.remove('show');removeEventListener('scroll',hideHint)}}
+addEventListener('scroll',hideHint,{passive:true});
+sh.addEventListener('click',()=>scrollBy({top:innerHeight*.85,behavior:RM?'auto':'smooth'}));
 document.getElementById('openBtn').addEventListener('click',openCard);
 cover.addEventListener('click',openCard);
 
 /* ---------------- scratch heart ---------------- */
-const c=document.getElementById('scratch'),x=c.getContext('2d');
-const g=x.createLinearGradient(0,0,240,220);g.addColorStop(0,'#e58f9c');g.addColorStop(.5,'#c24a58');g.addColorStop(1,'#8e2433');
-x.fillStyle=g;x.fillRect(0,0,240,220);
-for(let i=0;i<420;i++){x.fillStyle=`rgba(255,248,230,${Math.random()*.6})`;x.beginPath();x.arc(Math.random()*240,Math.random()*220,Math.random()*1.3,0,7);x.fill()}
-document.fonts.ready.then(()=>{if(done)return;x.globalCompositeOperation='source-over';x.fillStyle='rgba(255,248,230,.9)';x.font='italic 18px "Cormorant Garamond",serif';x.textAlign='center';x.fillText('scratch me',120,100)});
-let down=false,done=false,moves=0;
-function pos(e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)*240/r.width,(e.clientY-r.top)*220/r.height]}
-function rub(e){if(!down||done)return;const[px,py]=pos(e);x.globalCompositeOperation='destination-out';x.beginPath();x.arc(px,py,20,0,7);x.fill();
-  if(++moves%12===0){const d=x.getImageData(0,0,240,220).data;let clear=0;for(let i=3;i<d.length;i+=16)if(d[i]===0)clear++;
-    if(clear/(d.length/16)>.5){done=true;c.style.opacity=0;document.getElementById('hint').textContent='♥';petals(18)}}}
-c.addEventListener('pointerdown',e=>{down=true;c.setPointerCapture(e.pointerId);rub(e)});
+// Drawn at screen resolution; the finger paints continuous round strokes (every
+// coalesced touch point joined to the last), and progress is checked at most
+// every 150 ms, only over the heart itself.
+const c=document.getElementById('scratch'),x=c.getContext('2d'),SW=240,SH=220,dpr=Math.min(devicePixelRatio||1,3);
+c.width=SW*dpr;c.height=SH*dpr;x.scale(dpr,dpr);
+const HEART=new Path2D('M120 214 C 52 168 6 128 6 72 C 6 34 36 8 70 8 C 94 8 112 22 120 40 C 128 22 146 8 170 8 C 204 8 234 34 234 72 C 234 128 188 168 120 214 Z');
+const g=x.createLinearGradient(0,0,SW,SH);g.addColorStop(0,'#e58f9c');g.addColorStop(.5,'#c24a58');g.addColorStop(1,'#8e2433');
+x.fillStyle=g;x.fillRect(0,0,SW,SH);
+for(let i=0;i<420;i++){x.fillStyle=`rgba(255,248,230,${Math.random()*.6})`;x.beginPath();x.arc(Math.random()*SW,Math.random()*SH,Math.random()*1.3,0,7);x.fill()}
+let down=false,done=false,last=null,checkAt=0;
+document.fonts.ready.then(()=>{if(done)return;x.save();x.globalCompositeOperation='source-atop';x.fillStyle='rgba(255,248,230,.9)';x.font='italic 18px "Cormorant Garamond",serif';x.textAlign='center';x.fillText('scratch me',120,100);x.restore()});
+const probes=[];for(let y=4;y<SH;y+=6)for(let px=4;px<SW;px+=6)if(x.isPointInPath(HEART,px*dpr,y*dpr))probes.push([px,y]);
+function pos(e){const r=c.getBoundingClientRect();return[(e.clientX-r.left)*SW/r.width,(e.clientY-r.top)*SH/r.height]}
+function stroke(pts){x.globalCompositeOperation='destination-out';x.lineCap=x.lineJoin='round';x.lineWidth=38;x.beginPath();
+  const s=last||pts[0];x.moveTo(s[0],s[1]);for(const p of pts)x.lineTo(p[0],p[1]);if(pts.length===1&&!last)x.lineTo(s[0]+.1,s[1]);x.stroke();last=pts[pts.length-1]}
+function check(){const d=x.getImageData(0,0,c.width,c.height).data;let clear=0;
+  for(const[px,y]of probes)if(d[((y*dpr|0)*c.width+(px*dpr|0))*4+3]<20)clear++;
+  if(clear/probes.length>.6){done=true;c.style.opacity=0;c.style.pointerEvents='none';document.getElementById('hint').textContent='♥';petals(18)}}
+function rub(e){if(!down||done)return;
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];stroke((evs.length?evs:[e]).map(pos));
+  const now=performance.now();if(now>checkAt){checkAt=now+150;check()}}
+c.addEventListener('pointerdown',e=>{down=true;last=null;c.setPointerCapture(e.pointerId);rub(e)});
 c.addEventListener('pointermove',rub);
-c.addEventListener('pointerup',()=>down=false);c.addEventListener('pointercancel',()=>down=false);
+const up=()=>{if(down&&!done)check();down=false;last=null};
+c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
 
 /* ---------------- send love ---------------- */
 document.getElementById('love').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();
