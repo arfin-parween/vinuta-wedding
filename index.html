@@ -124,6 +124,10 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
 .names{font-size:clamp(34px,9.5vw,42px);margin:0;white-space:nowrap}
 .date{font-size:16px;letter-spacing:.06em;white-space:nowrap;color:var(--soft);margin-top:10px}
 .hero .lead{max-width:340px;margin:8px auto 0;font-size:20px;font-style:italic}
+.cue{display:inline-flex;flex-direction:column;align-items:center;gap:4px;margin-top:26px;min-height:44px;padding:6px 18px;border:none;background:none;
+  color:var(--rose);font:600 16px "Cormorant Garamond",serif;letter-spacing:.08em;text-transform:lowercase;cursor:pointer}
+.cue svg{animation:bob 1.6s ease-in-out infinite}
+.cue:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:8px}
 </style>
 <section class="page hero" aria-label="Congratulations">
   <div class="curtain l"></div><div class="curtain r"></div>
@@ -137,6 +141,9 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
     </div>
   </div>
   <p class="lead fade">Wishing you peace, love and endless moments of joy as you begin this beautiful journey together.</p>
+  <button class="cue fade" id="cue" type="button">scroll down
+    <svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4l10 10 10-10"/><path d="M3 15l10 10 10-10" opacity=".5"/></g></svg>
+  </button>
 </section>
 
 <style>
@@ -503,6 +510,7 @@ const sh=document.getElementById('scrollHint');
 function hideHint(){if(scrollY>60){sh.classList.remove('show');removeEventListener('scroll',hideHint)}}
 addEventListener('scroll',hideHint,{passive:true});
 sh.addEventListener('click',()=>scrollBy({top:innerHeight*.85,behavior:RM?'auto':'smooth'}));
+document.getElementById('cue').addEventListener('click',()=>document.querySelector('[aria-label="The couple"]').scrollIntoView({behavior:RM?'auto':'smooth'}));
 document.getElementById('openBtn').addEventListener('click',openCard);
 cover.addEventListener('click',openCard);
 
