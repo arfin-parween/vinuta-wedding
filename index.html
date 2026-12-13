@@ -239,10 +239,10 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
 </style>
 <section class="page" aria-label="With best wishes from">
   <p class="kicker fade">With love and best wishes from</p>
-  <h2 class="script from fade" style="margin-bottom:22px">all of us</h2>
-  <div class="frame fade"><div class="stage" id="teamStage" role="img" aria-label="The team, drawn in the letters of everyone's names"></div></div>
-  <p class="hint">Look closely: this picture is written in all our names</p>
+  <h2 class="script from fade">all of us</h2>
   <ul class="list" id="list"></ul>
+  <div class="frame fade" style="margin-top:40px"><div class="stage" id="teamStage" role="img" aria-label="Some of the team, drawn in the letters of everyone's names"></div></div>
+  <p class="hint">Look closely: this picture is written in all our names</p>
 </section>
 
 <style>
@@ -274,6 +274,18 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
 .scrollhint:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 @keyframes bob{50%{transform:translateY(5px)}}
 </style>
+<style>
+.sound{position:fixed;top:14px;right:max(14px,calc(50vw - 226px));z-index:16;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--gold-l);background:rgba(125,31,44,.88);color:#fbeee9;cursor:pointer;display:none;align-items:center;justify-content:center;
+  box-shadow:0 6px 18px rgba(125,31,44,.3)}
+body.opened .sound{display:flex}
+.sound:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.sound .off{display:none}.sound[aria-pressed="false"] .on{display:none}.sound[aria-pressed="false"] .off{display:block}
+</style>
+<button class="sound" id="sound" type="button" aria-label="Music" aria-pressed="true">
+  <svg class="on" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>
+  <svg class="off" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z" opacity=".55"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+</button>
 <button class="scrollhint" id="scrollHint" type="button">Scroll down for more
   <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M2 2l9 9 9-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
 </button>
@@ -501,7 +513,52 @@ function startStages(){
 
 /* ---------------- open ---------------- */
 const cover=document.getElementById('cover');
-function openCard(){if(cover.classList.contains('open'))return;cover.classList.add('open');document.body.classList.add('opened');
+/* ---------------- music ----------------
+   Starts on the tap that opens the card (browsers only allow sound after a tap).
+   Plays music.mp3 if one was built in, otherwise an original music-box tune
+   synthesised here: a melody over broken chords, C–Am–F–G, about 46 s, looping. */
+const MUSIC="";
+const music=(()=>{
+  let ac=null,master=null,timer=0,on=true,el=null,next=0,i=0,loopStart=0;
+  const BEAT=60/84,SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  const hz=n=>440*2**((SEMI[n[0]]+12*(+n.slice(1)+1)-69)/12);
+  const CH={C:['C4','E4','G4'],Am:['A3','C4','E4'],F:['F3','A3','C4'],G:['G3','B3','D4'],Dm:['D4','F4','A4'],Em:['E3','G3','B3']};
+  const BARS=[['C','E5 2 G5 1 E5 1'],['Am','C5 2 E5 1 A5 1'],['F','A5 2 G5 1 F5 1'],['G','D5 2 E5 1 F5 1'],
+    ['C','E5 2 G5 1 C6 1'],['Am','B5 1 A5 1 E5 2'],['Dm','F5 1 E5 1 D5 1 F5 1'],['G','G5 3 - 1'],
+    ['C','C6 2 B5 1 G5 1'],['Em','B5 2 G5 1 E5 1'],['F','A5 2 C6 1 A5 1'],['C','G5 3 E5 1'],
+    ['Am','A5 2 C6 1 B5 1'],['F','A5 1 G5 1 F5 1 A5 1'],['G','G5 2 D5 1 F5 1'],['C','E5 2 C5 2']];
+  const EV=[];BARS.forEach(([ch,mel],b)=>{const t0=b*4;
+    const [r,th,fi]=CH[ch];[r,fi,th,fi,r,fi,th,fi].forEach((n,k)=>EV.push([t0+k*.5,n,.05,1.1]));
+    const m=mel.split(' ');let t=t0;for(let k=0;k<m.length;k+=2){if(m[k]!=='-')EV.push([t,m[k],.16,2.2]);t+=+m[k+1]}});
+  EV.sort((a,b)=>a[0]-b[0]);const LOOP=BARS.length*4*BEAT;
+  function bell(t,f,g,len){ // a soft music-box note: sine + quiet octave, quick strike, long fade
+    for(const[mul,amp]of[[1,1],[2,.22],[3,.06]]){const o=ac.createOscillator(),v=ac.createGain();
+      o.type='sine';o.frequency.value=f*mul;v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(g*amp,t+.008);
+      v.gain.exponentialRampToValueAtTime(.0001,t+len/mul);o.connect(v).connect(master);o.start(t);o.stop(t+len/mul+.05)}}
+  function tick(){while(true){const e=EV[i],t=loopStart+e[0]*BEAT;if(t>ac.currentTime+.4)break;
+    if(t>=ac.currentTime-.05)bell(t,hz(e[1]),e[2],e[3]);if(++i===EV.length){i=0;loopStart+=LOOP}}}
+  function room(){ // a short synthetic reverb so the notes ring like a room, not a computer
+    const len=ac.sampleRate*2.4,buf=ac.createBuffer(2,len,ac.sampleRate);
+    for(let ch=0;ch<2;ch++){const d=buf.getChannelData(ch);for(let k=0;k<len;k++)d[k]=(Math.random()*2-1)*(1-k/len)**3}
+    const cv=ac.createConvolver();cv.buffer=buf;return cv}
+  function start(){
+    if(MUSIC.startsWith('data:')){el=new Audio(MUSIC);el.loop=true;el.volume=0;el.play().then(()=>{
+      const up=setInterval(()=>{el.volume=Math.min(.7,el.volume+.05);if(el.volume>=.7)clearInterval(up)},150)}).catch(()=>{});return}
+    try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+    master=ac.createGain();master.gain.setValueAtTime(0,ac.currentTime);master.gain.linearRampToValueAtTime(.55,ac.currentTime+2.5);
+    const wet=ac.createGain();wet.gain.value=.35;const rv=room();
+    master.connect(ac.destination);master.connect(rv).connect(wet).connect(ac.destination);
+    loopStart=ac.currentTime+.3;i=0;timer=setInterval(tick,100);tick()}
+  function set(v){on=v;snd.setAttribute('aria-pressed',v);
+    if(el){v?el.play().catch(()=>{}):el.pause()}
+    if(ac){v?ac.resume():ac.suspend()}}
+  document.addEventListener('visibilitychange',()=>{if(!on)return;
+    if(el){document.hidden?el.pause():el.play().catch(()=>{})}if(ac){document.hidden?ac.suspend():ac.resume()}});
+  return{start,toggle:()=>set(!on)};
+})();
+const snd=document.getElementById('sound');snd.addEventListener('click',()=>music.toggle());
+
+function openCard(){if(cover.classList.contains('open'))return;music.start();cover.classList.add('open');document.body.classList.add('opened');
   setTimeout(()=>{document.body.classList.remove('locked');cover.style.display='none';startStages()},1700);petals(28);
   setTimeout(()=>{if(scrollY<60)sh.classList.add('show')},3200)}
 
