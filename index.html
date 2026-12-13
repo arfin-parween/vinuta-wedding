@@ -231,6 +231,10 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
 
 <style>
 .from{font-size:46px;margin:0}
+.list{list-style:none;padding:0;margin:26px auto 0;max-width:360px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+.list li{font-size:20px;font-weight:500;padding:10px 6px;border-bottom:1px solid #f0d6d2;position:relative}
+.list li::before{content:"";display:block;width:6px;height:6px;margin:0 auto 6px;background:var(--blush);transform:rotate(45deg)}
+.list li:nth-child(3n+2)::before{background:var(--lav)}.list li:nth-child(3n)::before{background:var(--gold-l)}
 /* the team's names, as a terminal running a deploy of wishes */
 .term{max-width:380px;margin:26px auto 0;border-radius:14px;overflow:hidden;text-align:left;cursor:pointer;
   background:#1c1013;box-shadow:0 18px 40px rgba(70,15,25,.28),0 0 0 1px rgba(217,189,133,.35)}
@@ -246,7 +250,8 @@ body.opened .curtain.r{transform:translateX(86%) scaleX(.35)}
 <section class="page" aria-label="With best wishes from">
   <p class="kicker fade">With love and best wishes from</p>
   <h2 class="script from fade">all of us</h2>
-  <div class="term fade" id="term" role="group" aria-label="Wishes from the team">
+  <ul class="list" id="list"></ul>
+  <div class="term fade" id="term" style="margin-top:44px" role="group" aria-label="Wishes from the team">
     <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span>~/team/wishes</span></div>
     <pre id="termOut"></pre>
   </div>
@@ -476,6 +481,10 @@ for(const [id,deg,sc,rot] of cluster){const a=deg*Math.PI/180,x=200+168*Math.cos
 w.innerHTML=s;
 document.getElementById('sprig').innerHTML='<use href="#leaf" transform="translate(52 34) rotate(200) scale(1.3)"/><use href="#ranun" transform="translate(76 30) scale(.8)"/><use href="#peony" transform="translate(100 28) scale(.9)"/><use href="#daisy" transform="translate(124 30) scale(.8)"/><use href="#leaf" transform="translate(148 34) rotate(-20) scale(1.3)"/>';
 
+/* ---------------- names: the grid ---------------- */
+const ul=document.getElementById('list');
+NAMES.forEach((n,i)=>{const li=document.createElement('li');li.textContent=n;li.className='fade';li.style.transitionDelay=(i%2*.12+Math.floor(i/2)*.08)+'s';ul.appendChild(li)});
+
 /* ---------------- names: a terminal "deploying" everyone's wishes ----------------
    The command types itself, then each name decodes out of random code
    characters, gets its ✓, and the run ends with a green build. Tap to replay. */
@@ -501,7 +510,7 @@ async function runTerm(){
     nm.textContent=name;mark.textContent='  ✓ ';tail.textContent='··· love sent ';tail.appendChild(span('h','♥'));
     await wait(90)}
   await wait(250);
-  row(span('ok',`> build succeeded · ${NAMES.length}/${NAMES.length} wishes delivered · 0 errors`));await wait(300);
+  row(span('ok',`> build succeeded · ${NAMES.length}/${NAMES.length} · 0 errors`));await wait(300);
   row(span('dim','> status: '),span('h','happily ever after ♥'));await wait(300);
   row(span('p','$ '),span('cur',''));
   termBusy=false}
